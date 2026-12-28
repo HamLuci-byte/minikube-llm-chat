@@ -9,6 +9,8 @@ Everything runs on CPU on a single minikube node and is deployed with Argo CD an
 | `bootstrap/` | One-time Argo CD install |
 | `argocd/` | Root application and child applications |
 | `platform/` | Helm values for upstream charts |
+| `charts/llm/` | Our chart: Ollama, model download, namespace limits |
+| `scripts/` | Acceptance checks |
 
 ## Bootstrap
 Start an empty cluster with Calico:
