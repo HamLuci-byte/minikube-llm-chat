@@ -13,7 +13,6 @@ metadata:
   name: chat-gateway
   labels: {app: chat-gateway}
 spec:
-  replicas: {{ .Values.gateway.replicas }}
   strategy:
     type: RollingUpdate
     rollingUpdate:

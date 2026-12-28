@@ -44,6 +44,11 @@ Start the gateway in another, then open http://127.0.0.1:8000:
 
 Settings are environment variables; see `app/config.py`.
 
+## Open the chat
+With the SSH tunnel up and `127.0.0.1 llm.lab.local` in `/etc/hosts`, go to http://llm.lab.local:8080.
+
+Traefik spreads requests over the gateway pods, which scale from 2 to 3 on CPU. All of them share one Ollama pod, so extra gateway pods add queue space, not speed.
+
 ## Deploy a new gateway version
 1. Commit the change under `app/` and push. CI tests it and publishes `ghcr.io/hamluci-byte/minikube-llm-chat:sha-<commit>`.
 2. Set `gateway.tag` in `charts/llm/values.yaml` to that tag.
