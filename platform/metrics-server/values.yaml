@@ -1,0 +1,7 @@
+# minikube's kubelet serves a self-signed certificate.
+args:
+  - --kubelet-insecure-tls
+
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {memory: 128Mi}

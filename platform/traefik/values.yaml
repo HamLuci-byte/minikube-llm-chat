@@ -1,0 +1,30 @@
+deployment:
+  replicas: 1
+
+# The SSH tunnel targets the minikube node on port 80, so bind it on the host.
+ports:
+  web:
+    hostPort: 80
+
+service:
+  spec:
+    type: ClusterIP
+
+# A hostPort can be held by one pod only, so stop the old pod before the new one.
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1
+    maxSurge: 0
+
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {memory: 256Mi}
