@@ -56,6 +56,7 @@ You need `kubectl`, `helm` and `minikube`, and about 8 GB of RAM. Argo CD deploy
 ```bash
 minikube start --driver=docker --cpus=6 --memory=7168 --cni=calico
 ./bootstrap/bootstrap.sh --root
+./bootstrap/secrets.sh               # passwords are generated, not stored in Git
 kubectl -n argocd get applications      # wait for Synced and Healthy
 ```
 
@@ -72,6 +73,14 @@ Argo CD UI, user `admin`:
 ```bash
 kubectl -n argocd port-forward svc/argocd-server 8081:443
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+```
+
+## Monitoring
+Prometheus scrapes the gateway pods and the container metrics. The Grafana dashboard in `monitoring/` shows request rate, time to first token, tokens per second, queue length, and pod memory and CPU.
+
+```bash
+kubectl -n monitoring port-forward svc/grafana 3000:80   # http://127.0.0.1:3000
+kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
 ```
 
 ## Checks
@@ -100,9 +109,10 @@ To release a gateway change: push it, wait for CI to publish `sha-<commit>`, set
 ## Layout
 | Path | Holds |
 |---|---|
-| `bootstrap/` | One-time Argo CD install |
+| `bootstrap/` | One-time Argo CD install and secrets |
 | `argocd/` | Root application and child applications |
 | `platform/` | Helm values for upstream charts |
+| `monitoring/` | Grafana dashboard |
 | `charts/llm/` | Our chart: gateway, Ollama, model download, ingress, limits |
 | `app/` | FastAPI gateway and chat page |
 | `tests/` | Gateway tests against a fake Ollama |

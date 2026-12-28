@@ -1,0 +1,38 @@
+# Lean install: only the server, scraping annotated pods and container metrics.
+alertmanager:
+  enabled: false
+kube-state-metrics:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+
+server:
+  fullnameOverride: prometheus
+  retention: 7d
+  retentionSize: 1GB
+  persistentVolume:
+    size: 2Gi
+  global:
+    scrape_interval: 15s
+    evaluation_interval: 15s
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+
+configmapReload:
+  prometheus:
+    resources:
+      requests: {cpu: 5m, memory: 16Mi}
+      limits: {memory: 32Mi}
+
+# Keeps "prometheus", "kubernetes-pods" and "kubernetes-nodes-cadvisor".
+scrapeConfigs:
+  kubernetes-api-servers: {enabled: false}
+  kubernetes-nodes: {enabled: false}
+  kubernetes-service-endpoints: {enabled: false}
+  kubernetes-service-endpoints-slow: {enabled: false}
+  prometheus-pushgateway: {enabled: false}
+  kubernetes-services: {enabled: false}
+  kubernetes-pods-slow: {enabled: false}

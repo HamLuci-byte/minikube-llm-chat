@@ -24,6 +24,9 @@ spec:
     metadata:
       labels: {app: chat-gateway}
       annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: /metrics
         # Restarts the pods when the configuration changes.
         checksum/config: {{ toJson (list .Values.model .Values.gateway.config) | sha256sum }}
     spec:
