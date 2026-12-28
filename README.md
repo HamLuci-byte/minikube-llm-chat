@@ -86,9 +86,16 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.pas
 ## Monitoring
 Prometheus scrapes the gateway pods and the container metrics. The Grafana dashboard in `monitoring/` shows request rate, time to first token, tokens per second, queue length, and pod memory and CPU.
 
+## Security
+- **Network:** the `llm` namespace denies all traffic except ingress to the gateway, gateway to Ollama, metrics scraping, DNS and the model download. Ollama cannot reach the internet.
+- **Pods:** `restricted` Pod Security on `llm`, `baseline` on `argocd` and `monitoring`. Traefik needs a host port, so its namespace is not restricted.
+- **Images:** CI fails on critical vulnerabilities that have a fix, and every action is pinned to a commit.
+- **Secrets:** none in Git. An API key for the chat is optional: `./bootstrap/secrets.sh --api-key`.
+
 ## Checks
 ```bash
 ./scripts/check-phase1.sh                              # the model answers inside the cluster
+./scripts/check-phase6.sh                              # other namespaces cannot reach the model
 URL="http://$(minikube ip)" ./scripts/check-phase4.sh   # chat survives losing a pod
 ```
 

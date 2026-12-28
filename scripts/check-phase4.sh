@@ -19,7 +19,7 @@ for i in $(seq 1 "$requests"); do
     echo "deleting $victim"
     kubectl -n llm delete "$victim" --wait=false >/dev/null
   fi
-  reply=$(curl -s --max-time 60 -H 'Content-Type: application/json' -d "$body" "$url/api/chat" || true)
+  reply=$(curl -s --max-time 60 -H 'Content-Type: application/json' -H "X-API-Key: ${API_KEY:-}" -d "$body" "$url/api/chat" || true)
   grep -q '^event: done' <<<"$reply" || { failed=$((failed + 1)); echo "request $i failed: ${reply:0:200}"; }
   sleep 1
 done

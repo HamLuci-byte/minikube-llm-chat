@@ -49,6 +49,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: chat-gateway
+            - secretRef:
+                name: {{ .Values.gateway.apiKeySecret }}
+                optional: true
           livenessProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 10
