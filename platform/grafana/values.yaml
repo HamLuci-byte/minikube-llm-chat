@@ -2,6 +2,16 @@
 admin:
   existingSecret: grafana-admin
 
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  hosts:
+    - grafana.localhost
+
+grafana.ini:
+  server:
+    root_url: http://grafana.localhost:8080
+
 datasources:
   datasources.yaml:
     apiVersion: 1
