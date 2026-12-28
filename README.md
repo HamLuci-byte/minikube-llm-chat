@@ -10,7 +10,7 @@ It serves `llama3.2:1b` with Ollama behind a FastAPI gateway that streams answer
 - **Backpressure:** each gateway pod runs 2 requests and queues 8, then answers `429` with `Retry-After`. A disconnect frees its slot at once.
 - **Availability:** zero-downtime rollouts, autoscaling and a disruption budget for the gateway.
 - **Hardened pods:** non-root, read-only filesystem, no capabilities, under the `restricted` Pod Security level.
-- **CI:** GitHub Actions lints, tests and publishes the image to GHCR, tagged by commit.
+- **CI:** GitHub Actions tests the code, scans and publishes the image to GHCR, and validates every manifest Argo CD would apply.
 
 ## Architecture
 ```mermaid
@@ -99,6 +99,14 @@ Prometheus scrapes the gateway pods and the container metrics. The Grafana dashb
 URL="http://$(minikube ip)" ./scripts/check-phase4.sh   # chat survives losing a pod
 ```
 
+## CI
+| Workflow | Runs on | Does |
+|---|---|---|
+| `ci` | changes to the app or tests | lint, tests, image build and vulnerability scan; publishes on push |
+| `manifests` | pull requests and `main` | renders all charts, validates them against the Kubernetes schemas and scans our chart |
+
+Run the manifest check locally with `./scripts/validate-manifests.sh` (needs `kubeconform`).
+
 ## Development
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
@@ -135,6 +143,6 @@ To release a gateway change: push it, wait for CI to publish `sha-<commit>`, set
 - [x] Container image and deployment
 - [x] Ingress, load balancing and autoscaling
 - [x] Prometheus and Grafana dashboards
-- [ ] Network policies, API key, image scanning
-- [ ] CI extensions
+- [x] Network policies, API key, image scanning
+- [x] CI: tests, image scan and manifest validation
 - [ ] Load test and results
