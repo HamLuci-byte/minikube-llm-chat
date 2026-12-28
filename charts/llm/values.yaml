@@ -33,7 +33,7 @@ defaultResources:
 gateway:
   image: ghcr.io/hamluci-byte/minikube-llm-chat
   # Set to the tag that CI published for the app code you want to run.
-  tag: sha-f2427d9
+  tag: sha-c814dd5
   # Limits apply to each pod. The model name and Ollama URL are filled in by the chart.
   config:
     MAX_CONCURRENT: "2"
@@ -42,6 +42,8 @@ gateway:
     MAX_HISTORY_TURNS: "10"
     NUM_PREDICT: "512"
     REQUEST_TIMEOUT: "120"
+  # A Secret with an API_KEY entry. Without one the chat needs no key.
+  apiKeySecret: chat-api-key
   resources:
     requests: {cpu: 100m, memory: 96Mi}
     limits: {memory: 192Mi}
@@ -54,3 +56,10 @@ ingress:
   className: traefik
   # Empty matches any host name. Set one to restrict the route.
   host: ""
+
+networkPolicies:
+  enabled: true
+  # Pods outside the namespace that may connect to the gateway.
+  gatewayClients:
+    - {namespace: traefik, name: traefik}
+    - {namespace: monitoring, name: prometheus}

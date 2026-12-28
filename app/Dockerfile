@@ -1,10 +1,13 @@
 # Build stage: install dependencies into their own virtual environment.
 FROM python:3.13.18-slim-trixie AS build
 COPY requirements.txt .
-RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir -r requirements.txt
+RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir -r requirements.txt \
+    && /venv/bin/pip uninstall -y pip
 
 # Runtime stage: only the environment and the application.
 FROM python:3.13.18-slim-trixie
+# The running app installs nothing, so drop pip and the libraries bundled in it.
+RUN python -m pip uninstall -y pip
 ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 COPY --from=build /venv /venv
