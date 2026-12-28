@@ -66,22 +66,25 @@ The first start downloads the Ollama image and the model, which takes several mi
 kubectl -n llm port-forward svc/chat-gateway 8000:80   # http://127.0.0.1:8000
 ```
 
-The ingress also serves it on port 80 of the node (`minikube ip`).
+Traefik serves all three web interfaces on port 80 of the node, chosen by host name:
 
-Argo CD UI, user `admin`:
+| Host name | Service | Login |
+|---|---|---|
+| `argocd.localhost` | Argo CD | `admin` |
+| `grafana.localhost` | Grafana | `admin` |
+| any other | Chat | none |
+
+Point the names at wherever port 80 is reachable, either in your hosts file or through a forwarded port, for example `http://grafana.localhost:8080` over SSH.
+
+Passwords:
 
 ```bash
-kubectl -n argocd port-forward svc/argocd-server 8081:443
+kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
 ```
 
 ## Monitoring
 Prometheus scrapes the gateway pods and the container metrics. The Grafana dashboard in `monitoring/` shows request rate, time to first token, tokens per second, queue length, and pod memory and CPU.
-
-```bash
-kubectl -n monitoring port-forward svc/grafana 3000:80   # http://127.0.0.1:3000
-kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
-```
 
 ## Checks
 ```bash
@@ -124,7 +127,7 @@ To release a gateway change: push it, wait for CI to publish `sha-<commit>`, set
 - [x] Gateway and chat page
 - [x] Container image and deployment
 - [x] Ingress, load balancing and autoscaling
-- [ ] Prometheus and Grafana dashboards
+- [x] Prometheus and Grafana dashboards
 - [ ] Network policies, API key, image scanning
 - [ ] CI extensions
 - [ ] Load test and results

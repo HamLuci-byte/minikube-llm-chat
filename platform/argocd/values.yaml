@@ -6,6 +6,11 @@ notifications:
 applicationSet:
   replicas: 0
 
+# Traefik is the way in, so Argo CD serves plain HTTP behind it.
+configs:
+  params:
+    server.insecure: true
+
 controller:
   resources:
     requests: {cpu: 100m, memory: 256Mi}
@@ -15,6 +20,10 @@ repoServer:
     requests: {cpu: 50m, memory: 128Mi}
     limits: {memory: 512Mi}
 server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hostname: argocd.localhost
   resources:
     requests: {cpu: 25m, memory: 64Mi}
     limits: {memory: 256Mi}
