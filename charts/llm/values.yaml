@@ -29,3 +29,20 @@ quota:
 defaultResources:
   request: {cpu: 50m, memory: 64Mi}
   limit: {memory: 128Mi}
+
+gateway:
+  image: ghcr.io/hamluci-byte/minikube-llm-chat
+  # Set to the tag that CI published for the app code you want to run.
+  tag: sha-f2427d9
+  replicas: 2
+  # Limits apply to each pod. The model name and Ollama URL are filled in by the chart.
+  config:
+    MAX_CONCURRENT: "2"
+    MAX_QUEUE: "8"
+    MAX_MESSAGE_CHARS: "2000"
+    MAX_HISTORY_TURNS: "10"
+    NUM_PREDICT: "512"
+    REQUEST_TIMEOUT: "120"
+  resources:
+    requests: {cpu: 100m, memory: 96Mi}
+    limits: {memory: 192Mi}

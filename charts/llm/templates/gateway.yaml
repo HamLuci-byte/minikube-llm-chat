@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chat-gateway
+data:
+  MODEL: {{ .Values.model | quote }}
+  OLLAMA_URL: http://ollama:11434
+  {{- toYaml .Values.gateway.config | nindent 2 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chat-gateway
+  labels: {app: chat-gateway}
+spec:
+  replicas: {{ .Values.gateway.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels: {app: chat-gateway}
+  template:
+    metadata:
+      labels: {app: chat-gateway}
+      annotations:
+        # Restarts the pods when the configuration changes.
+        checksum/config: {{ toJson (list .Values.model .Values.gateway.config) | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # 5 s preStop plus 50 s for open streams.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: "{{ .Values.gateway.image }}:{{ .Values.gateway.tag }}"
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: chat-gateway
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 6
+          # Keeps serving while the pod is removed from the Service.
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
+          resources:
+            {{- toYaml .Values.gateway.resources | nindent 12 }}
+          securityContext:
+            {{- include "llm.containerSecurityContext" . | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-gateway
+  labels: {app: chat-gateway}
+spec:
+  selector: {app: chat-gateway}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

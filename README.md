@@ -11,7 +11,7 @@ Everything runs on CPU on a single minikube node and is deployed with Argo CD an
 | `platform/` | Helm values for upstream charts |
 | `app/` | FastAPI gateway and chat page |
 | `tests/` | Gateway tests against a fake Ollama |
-| `charts/llm/` | Our chart: Ollama, model download, namespace limits |
+| `charts/llm/` | Our chart: gateway, Ollama, model download, namespace limits |
 | `scripts/` | Acceptance checks |
 
 ## Bootstrap
@@ -43,3 +43,12 @@ Start the gateway in another, then open http://127.0.0.1:8000:
     OLLAMA_URL=http://127.0.0.1:11434 .venv/bin/uvicorn main:app --app-dir app --port 8000
 
 Settings are environment variables; see `app/config.py`.
+
+## Deploy a new gateway version
+1. Commit the change under `app/` and push. CI tests it and publishes `ghcr.io/hamluci-byte/minikube-llm-chat:sha-<commit>`.
+2. Set `gateway.tag` in `charts/llm/values.yaml` to that tag.
+3. Merge. Argo CD rolls out the new pods.
+
+To open the deployed chat at http://127.0.0.1:8000:
+
+    kubectl -n llm port-forward svc/chat-gateway 8000:80
