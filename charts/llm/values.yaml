@@ -52,4 +52,5 @@ gateway:
 
 ingress:
   className: traefik
-  host: llm.lab.local
+  # Empty matches any host name. Set one to restrict the route.
+  host: ""

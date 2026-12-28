@@ -36,4 +36,4 @@ providers:
     publishedService:
       enabled: false
     ingressEndpoint:
-      hostname: llm.lab.local
+      hostname: localhost

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Phase 4 check: chat through the ingress while one gateway pod is deleted.
 set -euo pipefail
-export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/minikube-lab.yaml}"
-url="${URL:-http://llm.lab.local:8080}"
+# Only ever act on the minikube context, whatever else the kubeconfig holds.
+context="${KUBE_CONTEXT:-minikube}"
+kubectl() { command kubectl --context "$context" "$@"; }
+url="${URL:-http://localhost:8080}"
 requests="${REQUESTS:-20}"
 body='{"messages":[{"role":"user","content":"Say hello."}]}'
 
