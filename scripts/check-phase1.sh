@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Phase 1 check: from a throwaway pod, list the models and send a test prompt.
 set -euo pipefail
-export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/minikube-lab.yaml}"
+# Only ever act on the minikube context, whatever else the kubeconfig holds.
+context="${KUBE_CONTEXT:-minikube}"
+kubectl() { command kubectl --context "$context" "$@"; }
 model="${MODEL:-llama3.2:1b}"
 
 # The namespace enforces the restricted Pod Security level.
