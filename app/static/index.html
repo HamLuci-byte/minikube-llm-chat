@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>minikube LLM chat</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #3b6ef5; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 760px; height: 100dvh; display: flex; flex-direction: column;
+         padding: 0 16px; font: 15px/1.5 system-ui, sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: baseline;
+           border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; }
+  header span, .meta { font-size: 12px; opacity: .65; }
+  #log { flex: 1; overflow-y: auto; padding: 16px 0; }
+  .msg { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 12px; padding: 10px 14px;
+         margin-bottom: 8px; border: 1px solid var(--line); width: fit-content; max-width: 90%; }
+  .user { margin-left: auto; background: var(--accent); border-color: var(--accent); color: #fff; }
+  .meta { margin: -4px 0 12px 4px; }
+  form { display: flex; gap: 8px; padding: 12px 0; }
+  textarea { flex: 1; resize: none; font: inherit; padding: 10px; border-radius: 10px;
+             border: 1px solid var(--line); }
+  button { font: inherit; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer;
+           background: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+<header><h1>minikube LLM chat</h1><span id="model"></span></header>
+<main id="log" aria-live="polite"></main>
+<form id="form">
+  <textarea id="input" rows="2" maxlength="2000" placeholder="Ask something" autofocus></textarea>
+  <button id="send">Send</button>
+</form>
+<script>
+const TURNS = 10;
+const log = document.getElementById("log");
+const form = document.getElementById("form");
+const input = document.getElementById("input");
+const send = document.getElementById("send");
+const history = [];
+let controller = null;
+let apiKey = sessionStorage.getItem("apiKey") || "";
+
+fetch("/api/models").then(r => r.json()).then(d => {
+  document.getElementById("model").textContent = d.model;
+});
+
+function add(className, text) {
+  const el = document.createElement("div");
+  el.className = className;
+  el.textContent = text;
+  log.append(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+async function readStream(response, onEvent) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop();
+    for (const block of blocks) {
+      const event = block.match(/^event: (.*)$/m)?.[1] || "token";
+      const data = block.match(/^data: (.*)$/m)?.[1];
+      if (data) onEvent(event, JSON.parse(data));
+    }
+  }
+}
+
+async function ask(text) {
+  add("msg user", text);
+  const answer = add("msg", "…");
+  const meta = add("meta", "");
+  let reply = "";
+  let finished = false;
+  controller = new AbortController();
+  send.textContent = "Stop";
+  try {
+    const messages = [...history.slice(-TURNS * 2), { role: "user", content: text }];
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
+      body: JSON.stringify({ messages }),
+      signal: controller.signal,
+    });
+    if (response.status === 401) {
+      apiKey = prompt("API key") || "";
+      sessionStorage.setItem("apiKey", apiKey);
+      throw new Error("API key required. Send your message again.");
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(typeof body.detail === "string" ? body.detail : "Request failed");
+    }
+    await readStream(response, (event, data) => {
+      if (event === "token") {
+        reply += data.token;
+        answer.textContent = reply;
+      } else if (event === "done") {
+        finished = true;
+        meta.textContent = `${data.tokens} tokens in ${data.duration_s} s`;
+      } else if (event === "error") {
+        meta.textContent = data.message;
+      }
+      log.scrollTop = log.scrollHeight;
+    });
+  } catch (error) {
+    meta.textContent = error.name === "AbortError" ? "Stopped" : error.message;
+  }
+  // Only complete exchanges go into the history.
+  if (finished && reply) {
+    history.push({ role: "user", content: text }, { role: "assistant", content: reply.slice(0, 8000) });
+  }
+  if (!reply) answer.remove();
+  controller = null;
+  send.textContent = "Send";
+  input.focus();
+}
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  if (controller) return controller.abort();
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  ask(text);
+});
+
+input.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (!controller) form.requestSubmit();
+  }
+});
+</script>
+</body>
+</html>
