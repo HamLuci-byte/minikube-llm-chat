@@ -28,3 +28,12 @@ global:
 resources:
   requests: {cpu: 100m, memory: 128Mi}
   limits: {memory: 256Mi}
+
+# The Service is ClusterIP and never gets an external address, so set the one
+# written to Ingress status. Argo CD waits for it before reporting Healthy.
+providers:
+  kubernetesIngress:
+    publishedService:
+      enabled: false
+    ingressEndpoint:
+      hostname: llm.lab.local
