@@ -13,18 +13,15 @@ It serves `llama3.2:1b` with Ollama behind a FastAPI gateway that streams answer
 - **CI:** GitHub Actions tests the code, scans and publishes the image to GHCR, and validates every manifest Argo CD would apply.
 
 ## Architecture
-```mermaid
-flowchart LR
-    user([Browser]) --> traefik[Traefik ingress]
-    subgraph llm [namespace: llm]
-        gw[chat-gateway<br/>FastAPI, 2 to 3 pods] --> ollama[Ollama<br/>1 pod, CPU]
-        ollama --- pvc[(model volume)]
-        job[model-pull Job] --> pvc
-    end
-    traefik --> gw
-    git[(Git repository)] -. sync .-> argo[Argo CD] -. deploys .-> llm
-    ci[GitHub Actions] -. image .-> ghcr[(GHCR)] -.-> gw
-```
+<p align="center">
+  <img src="Screenshot/01-architecture.svg" alt="System overview: a browser reaches Traefik, which routes to the chat gateway, Argo CD and Grafana inside a single-node minikube cluster; the gateway calls one Ollama pod" width="560">
+</p>
+
+Everything sits in one cluster, split by namespace.
+
+- **Request path:** the browser reaches Traefik, which picks an app by host name. Chat requests go to a gateway pod, which queues them and streams the answer back from the single Ollama pod.
+- **Delivery path:** Argo CD pulls the desired state from this repository. GitHub Actions builds the gateway image and publishes it to GHCR.
+- **Metrics path:** Prometheus scrapes the gateway and the containers, and Grafana draws the results.
 
 ## Stack
 | Area | Tools |
@@ -57,6 +54,22 @@ Across the whole run:
 | Peak memory per gateway pod | 43 MiB |
 
 With the model idle, a single request gets its first token in about 0.2 s.
+
+### The run on the dashboard
+<p align="center">
+  <a href="Screenshot/Result.png"><img src="Screenshot/Result.png" alt="Grafana dashboard during the load test, with six panels: request rate, time to first token, tokens per second, queue, pod memory and pod CPU" width="900"></a>
+</p>
+
+The ramp starts around 21:51 and the burst ends it, just before 22:00.
+
+| Panel | What to look for |
+|---|---|
+| Chat requests per second | The yellow spike is the burst being turned away with `429` |
+| Time to first token | Climbs steadily as requests wait longer in the queue |
+| Tokens generated per second | Levels off in the low twenties however many users there are |
+| Queue | Running stops at 4 (2 per pod); waiting reaches 16 in the burst, so all 20 places are taken |
+| Pod memory | Ollama stays flat under 2 GiB; the gateways are barely visible |
+| Pod CPU | Ollama takes nearly all 6 cores; the gateways stay near zero |
 
 ### What the numbers show
 - **Inference is the bottleneck.** Ollama used nearly every core while the gateways sat at about 0.02 cores. More users mean longer waits, not more tokens per second.
@@ -105,7 +118,7 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.pas
 ```
 
 ## Monitoring
-Prometheus scrapes the gateway pods and the container metrics. The Grafana dashboard in `monitoring/` shows request rate, time to first token, tokens per second, queue length, and pod memory and CPU.
+Prometheus scrapes the gateway pods and the container metrics. The Grafana dashboard in `monitoring/` shows request rate, time to first token, tokens per second, queue length, and pod memory and CPU. See it [under load](#the-run-on-the-dashboard).
 
 ## Security
 - **Network:** the `llm` namespace denies all traffic except ingress to the gateway, gateway to Ollama, metrics scraping, DNS and the model download. Ollama cannot reach the internet.
@@ -155,7 +168,8 @@ To release a gateway change: push it, wait for CI to publish `sha-<commit>`, set
 | `charts/llm/` | Our chart: gateway, Ollama, model download, ingress, limits |
 | `app/` | FastAPI gateway and chat page |
 | `tests/` | Gateway tests against a fake Ollama |
-| `scripts/` | Acceptance checks |
+| `scripts/` | Acceptance checks and load test |
+| `Screenshot/` | Diagram and dashboard images used here |
 
 ## Roadmap
 - [x] Argo CD bootstrap
