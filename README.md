@@ -35,14 +35,35 @@ flowchart LR
 | Application | Python, FastAPI, httpx, plain HTML and JavaScript |
 | Inference | Ollama, `llama3.2:1b` |
 
-## Results so far
-Measured on a mini PC (Ryzen 5 5560U) with 6 vCPUs given to the cluster. These are single runs, not a load test.
+## Load test results
+Measured with k6 on a mini PC (Ryzen 5 5560U), with 6 vCPUs given to the cluster and the client connected over SSH. One run of each scenario.
+
+| Measure | Ramp, 1 to 10 users (6 min) | Burst, 40 users (1 min) |
+|---|---|---|
+| Requests answered | 107 | 28 |
+| Turned away with `429` | 0% | 81% (123 of 151) |
+| Failed | 0 | 0 |
+| Time per answer, median | 18 s | 47 s |
+| Time per answer, p95 | 34 s | 63 s |
+
+Across the whole run:
 
 | Measure | Result |
 |---|---|
-| Generation speed | about 23 tokens per second |
-| Time to first token through the ingress, model loaded | 0.17 s |
-| Chat requests while a gateway pod was deleted | 20 of 20 succeeded |
+| Peak throughput | 24.5 tokens per second |
+| Time to first token, p50 / p95, including queue wait | 18 s / 54 s |
+| Peak Ollama memory (limit 2560 MiB) | 1925 MiB |
+| Peak Ollama CPU | 5.6 of 6 cores |
+| Peak memory per gateway pod | 43 MiB |
+
+With the model idle, a single request gets its first token in about 0.2 s.
+
+### What the numbers show
+- **Inference is the bottleneck.** Ollama used nearly every core while the gateways sat at about 0.02 cores. More users mean longer waits, not more tokens per second.
+- **Load shedding works.** At four times the ramp's peak, the extra requests were refused at once and every accepted request was answered.
+- **CPU autoscaling never triggered.** The gateway mostly waits on Ollama, so its CPU stays low however long the queue is. Scaling on queue depth would follow the load, though more gateway pods would still add only queue space.
+
+Run it yourself with `./scripts/loadtest.sh` (needs `k6`).
 
 ## Design decisions
 - **One inference pod.** Each model copy needs its own memory, so capacity comes from queueing, not replicas. Extra gateway pods add queue space, not speed.
@@ -145,4 +166,4 @@ To release a gateway change: push it, wait for CI to publish `sha-<commit>`, set
 - [x] Prometheus and Grafana dashboards
 - [x] Network policies, API key, image scanning
 - [x] CI: tests, image scan and manifest validation
-- [ ] Load test and results
+- [x] Load test and results
