@@ -1,0 +1,38 @@
+# The admin password comes from a Secret made by bootstrap/secrets.sh.
+admin:
+  existingSecret: grafana-admin
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus
+        isDefault: true
+
+# Dashboards come from monitoring/ in this repo. Nothing made in the UI is kept.
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        type: file
+        allowUiUpdates: false
+        options:
+          path: /var/lib/grafana/dashboards/default
+dashboardsConfigMaps:
+  default: grafana-dashboards
+
+env:
+  GF_ANALYTICS_REPORTING_ENABLED: "false"
+  GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+  GF_PLUGINS_PREINSTALL_DISABLED: "true"
+
+testFramework:
+  enabled: false
+
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 384Mi}
