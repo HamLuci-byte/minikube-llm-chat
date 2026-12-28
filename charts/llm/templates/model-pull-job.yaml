@@ -1,0 +1,45 @@
+# Downloads the model into the volume. It runs its own temporary server, so only
+# this job needs internet access. The name changes with the model, because Jobs
+# cannot be edited.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: model-pull-{{ .Values.model | sha256sum | trunc 8 }}
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels: {app: model-pull}
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "llm.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: pull
+          image: {{ .Values.ollama.image }}
+          command: [/bin/sh, -c]
+          args:
+            - |
+              set -e
+              ollama serve >/tmp/serve.log 2>&1 &
+              tries=0
+              until ollama list >/dev/null 2>&1; do
+                tries=$((tries + 1))
+                [ "$tries" -lt 60 ] || { cat /tmp/serve.log; exit 1; }
+                sleep 2
+              done
+              ollama pull "$MODEL"
+          env:
+            {{- include "llm.storageEnv" . | nindent 12 }}
+            - name: MODEL
+              value: {{ .Values.model | quote }}
+          resources:
+            {{- toYaml .Values.modelPull.resources | nindent 12 }}
+          securityContext:
+            {{- include "llm.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            {{- include "llm.volumeMounts" . | nindent 12 }}
+      volumes:
+        {{- include "llm.volumes" . | nindent 8 }}
